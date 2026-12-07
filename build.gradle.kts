@@ -1,30 +1,5 @@
+// Versions chosen for Android Studio 2022.2.1 (Flamingo), JDK 17, Gradle 8.7
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
-
-android {
-    namespace = "ir.smsgateway.app"
-    compileSdk = 34
-
-    defaultConfig {
-        applicationId = "ir.smsgateway.app"
-        minSdk = 23          // Android 6+
-        targetSdk = 34       // runs fine on Android 15
-        versionCode = 1
-        versionName = "1.0"
-    }
-    buildTypes {
-        release { isMinifyEnabled = false }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions { jvmTarget = "17" }
-}
-
-dependencies {
-    implementation("androidx.core:core-ktx:1.10.1")
-    implementation("androidx.appcompat:appcompat:1.6.1")
+    id("com.android.application") version "8.0.2" apply false
+    id("org.jetbrains.kotlin.android") version "1.8.22" apply false
 }

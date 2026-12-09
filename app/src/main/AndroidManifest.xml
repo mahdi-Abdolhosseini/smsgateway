@@ -21,8 +21,9 @@
         android:allowBackup="false"
         android:icon="@android:drawable/sym_action_email"
         android:label="SMS Gateway"
+        android:name=".App"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AppCompat.DayNight.DarkActionBar"
+        android:theme="@style/Theme.Gateway"
         android:usesCleartextTraffic="true">
 
         <activity

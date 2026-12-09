@@ -4,49 +4,33 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Incoming SMS are stored in a small persistent queue first, then uploaded to the computer.
- * Nothing is lost if the computer is unreachable: the queue is retried by the service loop.
- */
+/** Uploads received messages that are still "pending" in the local database to the server. */
 object Inbox {
-    private const val KEY = "inbox_queue"
-    private fun sp(c: Context) = c.getSharedPreferences("gw", Context.MODE_PRIVATE)
+    private val lock = Any()
 
-    @Synchronized
-    fun add(c: Context, slot: Int, from: String, text: String, timeSec: Long) {
-        val arr = JSONArray(sp(c).getString(KEY, "[]"))
-        arr.put(
-            JSONObject().put("slot", slot).put("from", from).put("text", text).put("time", timeSec)
-                .put("uid", "${timeSec}_${System.nanoTime()}")
-        )
-        // keep at most 500 queued messages
-        val keep = JSONArray()
-        for (i in maxOf(0, arr.length() - 500) until arr.length()) keep.put(arr.get(i))
-        sp(c).edit().putString(KEY, keep.toString()).apply()
-    }
-
-    @Synchronized
-    fun pending(c: Context): JSONArray = JSONArray(sp(c).getString(KEY, "[]"))
-
-    @Synchronized
-    private fun removeFirst(c: Context, n: Int) {
-        val arr = pending(c)
-        val keep = JSONArray()
-        for (i in n until arr.length()) keep.put(arr.get(i))
-        sp(c).edit().putString(KEY, keep.toString()).apply()
-    }
-
-    /** Uploads queued messages; returns true if the queue is empty afterwards. */
+    /** Returns true if nothing is left to upload. */
     fun flush(c: Context): Boolean {
+        return synchronized(lock) { doFlush(c) }
+    }
+
+    private fun doFlush(c: Context): Boolean {
         val base = Prefs.url(c)
         val token = Prefs.token(c)
         if (base.isEmpty() || token.isEmpty()) return false
-        val arr = pending(c)
-        if (arr.length() == 0) return true
+        val db = Db.get(c)
+        val rows = db.pendingRecv(100)
+        if (rows.isEmpty()) return true
+        val arr = JSONArray()
+        for (r in rows) {
+            arr.put(JSONObject().put("slot", r.slot).put("from", r.from).put("text", r.text).put("time", r.ts / 1000).put("uid", r.uid))
+        }
         return try {
-            Http.post("$base/api/agent/app/inbox", JSONObject().put("messages", arr), token)
-            removeFirst(c, arr.length())
-            true
+            val res = Http.post("$base/api/agent/app/inbox", JSONObject().put("messages", arr), token)
+            val owners = ArrayList<String>()
+            val o = res.optJSONArray("owners")
+            for (i in rows.indices) owners.add(o?.optString(i, "") ?: "")
+            db.markUploaded(rows.map { it.id }, owners)
+            rows.size < 100
         } catch (e: Exception) {
             false
         }

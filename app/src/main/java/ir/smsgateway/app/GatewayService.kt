@@ -7,30 +7,43 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Foreground service: long-polls the computer for SMS jobs, sends them with SmsManager on the requested SIM
- * and reports the result. Also sends a "hello" (SIM list, signal, battery) about every 45 seconds.
+ * Foreground service: long-polls the server for jobs (SMS / USSD), sends them on the requested SIM, logs
+ * every message in the local database and reports the result. Also sends "hello" (enabled SIMs, signal,
+ * battery) about every 45 seconds and uploads received messages.
  */
 class GatewayService : Service() {
+    enum class State { STOPPED, CONNECTING, ONLINE, ERROR }
+
     @Volatile private var running = false
     private var thread: Thread? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     companion object {
         private const val CHANNEL = "gw"
-        @Volatile var status: String = "متوقف"
+        @Volatile var state: State = State.STOPPED
+        @Volatile var detail: String = ""
+        @Volatile var lastOk: Long = 0
+        @Volatile var helloNow: Boolean = false
 
-        fun start(c: Context) = ContextCompat.startForegroundService(c, Intent(c, GatewayService::class.java))
-        fun stop(c: Context) { c.stopService(Intent(c, GatewayService::class.java)) }
+        fun start(c: Context) {
+            detail = ""
+            ContextCompat.startForegroundService(c, Intent(c, GatewayService::class.java))
+        }
+
+        fun stop(c: Context) {
+            c.stopService(Intent(c, GatewayService::class.java))
+        }
+
+        /** Tells the service to re-announce the SIM list at its next opportunity. */
+        fun requestHello() { helloNow = true }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -39,6 +52,7 @@ class GatewayService : Service() {
         goForeground("در حال اتصال…")
         if (!running) {
             running = true
+            state = State.CONNECTING
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "smsgateway:loop").apply {
                 setReferenceCounted(false); acquire()
@@ -52,14 +66,14 @@ class GatewayService : Service() {
         running = false
         thread?.interrupt()
         wakeLock?.let { if (it.isHeld) it.release() }
-        status = "متوقف"
+        state = State.STOPPED
         super.onDestroy()
     }
 
     private fun notification(text: String): Notification {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "اتصال به کامپیوتر", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "اتصال به سرور", NotificationManager.IMPORTANCE_LOW))
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_email)
             .setContentTitle("دروازه پیامک")
@@ -74,42 +88,54 @@ class GatewayService : Service() {
         else startForeground(1, n)
     }
 
-    private fun setStatus(s: String) {
-        if (s == status) return
-        status = s
-        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, notification(s))
-    }
-
-    private fun hello(base: String, token: String) {
-        val sims = JSONArray()
-        for (s in SimReader.read(this)) {
-            sims.put(JSONObject().put("slot", s.slot).put("carrier", s.carrier).put("number", s.number)
-                .put("signal", s.signal).put("state", s.state))
+    private fun setState(s: State, d: String) {
+        val changed = s != state || d != detail
+        state = s
+        detail = d
+        if (changed) {
+            val text = when (s) {
+                State.ONLINE -> "متصل به سرور"
+                State.CONNECTING -> "در حال اتصال…"
+                State.ERROR -> d.ifEmpty { "خطا در اتصال" }
+                State.STOPPED -> "متوقف"
+            }
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, notification(text))
         }
-        val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        val body = JSONObject().put("sims", sims).put("battery", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY))
-        Http.post("$base/api/agent/app/hello", body, token)
     }
 
     private fun handle(base: String, token: String, job: JSONObject) {
+        val jobId = job.getString("id")
         val slot = job.optInt("slot", 0)
-        val sims = SimReader.read(this)
-        val sim = sims.firstOrNull { it.slot == slot }
         val isUssd = job.optString("type", "sms") == "ussd"
-        var text = ""
+        val to = job.optString("to", "")
+        val text = job.optString("text", "")
+        val user = job.optString("user", "")
+        val raw = SimReader.read(this)
+        val sim = raw.firstOrNull { it.slot == slot }
+        val view = Sims.find(this, slot)
+        val db = Db.get(this)
+        if (!isUssd) {
+            db.insert(
+                "sent", jobId, user, to, slot, view?.number ?: "", view?.title() ?: "سیم ${slot + 1}",
+                text, System.currentTimeMillis(), "sending"
+            )
+        }
+        var reply = ""
         val (ok, err) = try {
-            if (sim == null && sims.isNotEmpty()) false to "سیم‌کارت اسلات ${slot + 1} روی گوشی پیدا نشد"
+            if (view != null && !view.enabled) false to "این سیم‌کارت در برنامه برای سرور غیرفعال شده است"
+            else if (sim == null && raw.isNotEmpty()) false to "سیم‌کارت اسلات ${slot + 1} روی گوشی پیدا نشد"
             else if (isUssd) {
                 val r = Ussd.run(this, sim, job.getString("code"))
-                text = r.third
+                reply = r.third
                 r.first to r.second
-            } else SmsSender.send(this, sim, job.getString("to"), job.getString("text"))
+            } else SmsSender.send(this, sim, to, text)
         } catch (e: SecurityException) {
             false to "مجوز لازم داده نشده است (Restricted settings را بررسی کنید)"
         } catch (e: Exception) {
             false to "خطا: ${e.message}"
         }
-        val body = JSONObject().put("job_id", job.getString("id")).put("ok", ok).put("error", err).put("text", text)
+        if (!isUssd) db.updateSent(jobId, if (ok) "sent" else "failed", err)
+        val body = JSONObject().put("job_id", jobId).put("ok", ok).put("error", err).put("text", reply)
         for (attempt in 1..3) {
             try { Http.post("$base/api/agent/app/report", body, token); break }
             catch (e: Exception) { Thread.sleep(1500L * attempt) }
@@ -118,25 +144,40 @@ class GatewayService : Service() {
 
     private fun loop() {
         var lastHello = 0L
+        var lastPrune = 0L
         while (running) {
             val base = Prefs.url(this)
             val token = Prefs.token(this)
-            if (base.isEmpty() || token.isEmpty()) { setStatus("جفت‌سازی نشده"); break }
+            if (base.isEmpty() || token.isEmpty()) { setState(State.ERROR, "جفت‌سازی یا آدرس سرور تنظیم نشده است"); break }
             try {
-                if (System.currentTimeMillis() - lastHello > 45_000) { hello(base, token); lastHello = System.currentTimeMillis() }
+                val now = System.currentTimeMillis()
+                if (helloNow || now - lastHello > 45_000) {
+                    helloNow = false
+                    Http.post("$base/api/agent/app/hello", Sims.hello(this), token)
+                    lastHello = now
+                }
                 Inbox.flush(this)
+                if (now - lastPrune > 3_600_000) {
+                    Db.get(this).prune(Prefs.retention(this))
+                    lastPrune = now
+                }
                 val r = Http.post("$base/api/agent/app/poll", JSONObject(), token, 35_000)
-                setStatus("متصل به کامپیوتر")
+                lastOk = System.currentTimeMillis()
+                setState(State.ONLINE, "")
                 val job = r.optJSONObject("job")
                 if (job != null) handle(base, token, job)
             } catch (e: HttpError) {
-                if (e.code == 401) { setStatus("توکن نامعتبر است؛ دوباره جفت‌سازی کنید"); break }
-                setStatus("خطای سرور (${e.code})")
+                if (e.code == 401) {
+                    setState(State.ERROR, "جفت‌سازی نامعتبر شد؛ دوباره جفت‌سازی کنید")
+                    Prefs.clearPairing(this)
+                    break
+                }
+                setState(State.ERROR, "خطای سرور (${e.code})")
                 pause(5000)
             } catch (e: InterruptedException) {
                 break
             } catch (e: Exception) {
-                setStatus("ارتباط قطع است؛ تلاش دوباره…")
+                setState(State.ERROR, "ارتباط با سرور برقرار نیست")
                 lastHello = 0
                 pause(5000)
             }
@@ -145,5 +186,7 @@ class GatewayService : Service() {
         stopSelf()
     }
 
-    private fun pause(ms: Long) { try { Thread.sleep(ms) } catch (e: InterruptedException) { running = false } }
+    private fun pause(ms: Long) {
+        try { Thread.sleep(ms) } catch (e: InterruptedException) { running = false }
+    }
 }

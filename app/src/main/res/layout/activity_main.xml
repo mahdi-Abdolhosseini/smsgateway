@@ -1,117 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:layoutDirection="rtl"
+    android:orientation="vertical">
 
-    <LinearLayout
+    <FrameLayout
+        android:id="@+id/container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/nav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="دروازه پیامک"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textSize="16sp" />
-
-        <!-- shown before pairing -->
-        <LinearLayout
-            android:id="@+id/groupPair"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="در پنل کامپیوتر: دستگاه‌ها ← افزودن گوشی اندروید. آدرس و کد ۶ رقمی را اینجا وارد کنید. گوشی و کامپیوتر باید در یک شبکه باشند." />
-
-            <EditText
-                android:id="@+id/etServer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="آدرس کامپیوتر، مثلاً 192.168.1.10:8000"
-                android:inputType="textUri"
-                android:layoutDirection="ltr"
-                android:textDirection="ltr" />
-
-            <EditText
-                android:id="@+id/etCode"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="کد جفت‌سازی ۶ رقمی"
-                android:inputType="number"
-                android:maxLength="6"
-                android:layoutDirection="ltr"
-                android:textDirection="ltr" />
-
-            <Button
-                android:id="@+id/btnPair"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="اتصال و جفت‌سازی" />
-        </LinearLayout>
-
-        <!-- shown after pairing -->
-        <LinearLayout
-            android:id="@+id/groupPaired"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="vertical">
-
-            <Button
-                android:id="@+id/btnToggle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
-            <Button
-                android:id="@+id/btnUnpair"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="لغو جفت‌سازی" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/tvInfo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" />
-
-        <Button
-            android:id="@+id/btnPerms"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="درخواست مجوزها" />
-
-        <Button
-            android:id="@+id/btnBattery"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="خاموش کردن بهینه‌سازی باتری" />
-
-        <Button
-            android:id="@+id/btnAppInfo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="تنظیمات برنامه (Restricted settings)" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="اگر مجوز پیامک داده نمی‌شود (اندروید ۱۳ به بالا، نصب از بیرون فروشگاه): «تنظیمات برنامه» ← منوی سه‌نقطه ← Allow restricted settings، سپس دوباره مجوزها را بدهید."
-            android:textSize="13sp" />
-    </LinearLayout>
-</ScrollView>
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav" />
+</LinearLayout>

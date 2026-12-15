@@ -55,6 +55,20 @@
             </intent-filter>
         </receiver>
 
+        <!-- optional: reads USSD answers from the phone app's dialog when the official API refuses (error -1) -->
+        <service
+            android:name=".UssdAccessibilityService"
+            android:exported="true"
+            android:label="دروازه پیامک (USSD)"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/ussd_accessibility" />
+        </service>
+
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

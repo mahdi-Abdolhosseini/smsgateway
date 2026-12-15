@@ -34,6 +34,10 @@ object Prefs {
     fun retention(c: Context): Int = sp(c).getInt("keep", 90)
     fun setRetention(c: Context, v: Int) = sp(c).edit().putInt("keep", v).apply()
 
+    /** use the dialer + accessibility method when the official USSD API refuses */
+    fun ussdFallback(c: Context): Boolean = sp(c).getBoolean("ussd_fb", true)
+    fun setUssdFallback(c: Context, v: Boolean) = sp(c).edit().putBoolean("ussd_fb", v).apply()
+
     fun simEnabled(c: Context, slot: Int): Boolean = sp(c).getBoolean("sim_en_$slot", true)
     fun setSimEnabled(c: Context, slot: Int, v: Boolean) = sp(c).edit().putBoolean("sim_en_$slot", v).apply()
     fun simName(c: Context, slot: Int): String = sp(c).getString("sim_name_$slot", "") ?: ""

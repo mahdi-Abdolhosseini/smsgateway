@@ -189,6 +189,51 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:text="USSD جایگزین"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="اگر USSD از پنل خطای «کد -۱» داد، این روش کد را از راه صفحه تماس گوشی می‌فرستد و پاسخ را از روی پنجره می‌خواند (فقط پنجره‌ی تلفن). لازم است سرویس دسترسی‌پذیری روشن باشد و هنگام اجرا صفحه گوشی روشن و باز باشد."
+                    android:textSize="13sp" />
+                <TextView
+                    android:id="@+id/tvUssd"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/swUssdFb"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="استفاده از روش جایگزین" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAcc"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="باز کردن تنظیمات دسترسی‌پذیری" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardCornerRadius="16dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:text="ظاهر برنامه"
                     android:textSize="17sp"
                     android:textStyle="bold" />

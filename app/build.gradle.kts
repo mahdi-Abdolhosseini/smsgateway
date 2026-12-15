@@ -7,12 +7,23 @@ android {
     namespace = "ir.smsgateway.app"
     compileSdk = 34
 
+    // A fixed debug key (committed on purpose, for personal sideloading only) so every CI build is signed the same
+    // way and a new APK can be installed over the previous one without uninstalling.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     defaultConfig {
         applicationId = "ir.smsgateway.app"
         minSdk = 23          // Android 6+
         targetSdk = 34       // runs fine on Android 15
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "2.1"
     }
     buildTypes {
         release { isMinifyEnabled = false }

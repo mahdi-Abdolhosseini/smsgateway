@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">دروازه پیامک</string>
+    <string name="ussd_service_desc">فقط برای خواندن پاسخ USSD که پنجره تلفن نمایش می‌دهد؛ هنگام اجرای USSD از پنل. هیچ داده‌ای از برنامه‌های دیگر خوانده نمی‌شود.</string>
+</resources>

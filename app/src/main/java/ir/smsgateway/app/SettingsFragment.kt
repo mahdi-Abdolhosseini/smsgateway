@@ -105,6 +105,15 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
         }
 
+        // USSD fallback
+        v.findViewById<SwitchCompat>(R.id.swUssdFb).apply {
+            isChecked = Prefs.ussdFallback(ctx)
+            setOnCheckedChangeListener { _, b -> Prefs.setUssdFallback(ctx, b) }
+        }
+        v.findViewById<Button>(R.id.btnAcc).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+
         // history
         val rgKeep = v.findViewById<RadioGroup>(R.id.rgKeep)
         rgKeep.check(when (Prefs.retention(ctx)) { 30 -> R.id.rbK30; 365 -> R.id.rbK365; 0 -> R.id.rbK0; else -> R.id.rbK90 })
@@ -146,6 +155,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val (ps, pc) = UiUtil.pairState(ctx)
         UiUtil.tint(v.findViewById(R.id.dotSetPair), pc)
         v.findViewById<TextView>(R.id.tvSetPair).apply { text = ps; setTextColor(pc) }
+
+        v.findViewById<TextView>(R.id.tvUssd).text =
+            if (UssdAccessibilityService.enabled(ctx)) "سرویس دسترسی‌پذیری: روشن ✓" else "سرویس دسترسی‌پذیری: خاموش (برای USSD جایگزین لازم است)"
 
         val miss = Perms.missing(ctx).map { Perms.title(it) }.distinct()
         val battery = if (Perms.batteryOk(ctx)) "بهینه‌سازی باتری: خاموش ✓" else "بهینه‌سازی باتری روشن است؛ ممکن است سیستم سرویس را ببندد"

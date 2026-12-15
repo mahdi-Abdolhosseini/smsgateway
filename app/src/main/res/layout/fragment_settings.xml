@@ -211,6 +211,33 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="استفاده از روش جایگزین" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="روش اجرای USSD"
+                    android:textSize="13sp" />
+                <RadioGroup
+                    android:id="@+id/rgUssd"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <RadioButton
+                        android:id="@+id/rbU0"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="خودکار (اول روش رسمی؛ اگر رد شد، روش جایگزین را یاد می‌گیرد)" />
+                    <RadioButton
+                        android:id="@+id/rbU1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="همیشه روش جایگزین (از طریق صفحه تماس)" />
+                    <RadioButton
+                        android:id="@+id/rbU2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="فقط روش رسمی اندروید" />
+                </RadioGroup>
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAcc"
                     style="@style/Widget.Material3.Button.OutlinedButton"

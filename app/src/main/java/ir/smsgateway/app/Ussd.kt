@@ -35,11 +35,22 @@ class UssdRes(val ok: Boolean, val err: String, val text: String, val failCode: 
  */
 object Ussd {
     fun run(ctx: Context, sim: Sim?, code: String): Triple<Boolean, String, String> {
-        val fallback = Prefs.ussdFallback(ctx) && UssdAccessibilityService.instance != null
+        val slot = sim?.slot ?: -1
+        val mode = Prefs.ussdMode(ctx)
+        val dialerReady = mode != 2 && Prefs.ussdFallback(ctx) && UssdAccessibilityService.instance != null
         val followUp = code.length <= 3 && code.all { it.isDigit() || it == '#' }
-        if (fallback && UssdBridge.sessionOpen && followUp) {
+
+        // a menu dialog is already open on the phone: answer it there
+        if (dialerReady && UssdBridge.sessionOpen && followUp) {
             val d = dialer(ctx, sim, code)
             if (d.ok) return Triple(true, "", d.text)
+        }
+        // chosen / learned: go straight to the dialer method
+        if (dialerReady && (mode == 1 || (mode == 0 && Prefs.ussdApiBad(ctx, slot)))) {
+            val d = dialer(ctx, sim, code)
+            if (d.ok) return Triple(true, "", d.text)
+            val r = api(ctx, sim, code)
+            return if (r.ok) Triple(true, "", r.text) else Triple(false, "روش جایگزین: ${d.err} | روش رسمی: ${r.err}", "")
         }
         var r = api(ctx, sim, code)
         if (!r.ok && r.failCode == -1) {            // one more try: the first request after idle often fails
@@ -47,11 +58,15 @@ object Ussd {
             r = api(ctx, sim, code)
         }
         if (r.ok) return Triple(true, "", r.text)
-        if (fallback) {
+        if (dialerReady) {
             val d = dialer(ctx, sim, code)
-            return if (d.ok) Triple(true, "", d.text) else Triple(false, "${r.err} | روش جایگزین: ${d.err}", "")
+            if (d.ok) {
+                if (slot >= 0) Prefs.setUssdApiBad(ctx, slot, true)     // next time start with the method that works
+                return Triple(true, "", d.text)
+            }
+            return Triple(false, "${r.err} | روش جایگزین: ${d.err}", "")
         }
-        val hint = if (Prefs.ussdFallback(ctx)) " (برای روش جایگزین: تنظیمات اپ ← «USSD جایگزین» ← روشن کردن سرویس دسترسی‌پذیری)" else ""
+        val hint = if (mode != 2 && Prefs.ussdFallback(ctx)) " (برای روش جایگزین: تنظیمات اپ ← «USSD جایگزین» ← روشن کردن سرویس دسترسی‌پذیری)" else ""
         return Triple(false, r.err + hint, "")
     }
 

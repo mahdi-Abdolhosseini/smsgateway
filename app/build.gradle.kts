@@ -22,8 +22,8 @@ android {
         applicationId = "ir.smsgateway.app"
         minSdk = 23          // Android 6+
         targetSdk = 34       // runs fine on Android 15
-        versionCode = 3
-        versionName = "2.1"
+        versionCode = 4
+        versionName = "2.2"
     }
     buildTypes {
         release { isMinifyEnabled = false }

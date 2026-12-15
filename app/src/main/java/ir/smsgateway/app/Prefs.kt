@@ -38,6 +38,12 @@ object Prefs {
     fun ussdFallback(c: Context): Boolean = sp(c).getBoolean("ussd_fb", true)
     fun setUssdFallback(c: Context, v: Boolean) = sp(c).edit().putBoolean("ussd_fb", v).apply()
 
+    /** 0 = automatic (official API first, remembers when it fails), 1 = always the dialer method, 2 = official API only */
+    fun ussdMode(c: Context): Int = sp(c).getInt("ussd_mode", 0)
+    fun setUssdMode(c: Context, v: Int) = sp(c).edit().putInt("ussd_mode", v).apply()
+    fun ussdApiBad(c: Context, slot: Int): Boolean = sp(c).getBoolean("ussd_api_bad_$slot", false)
+    fun setUssdApiBad(c: Context, slot: Int, v: Boolean) = sp(c).edit().putBoolean("ussd_api_bad_$slot", v).apply()
+
     fun simEnabled(c: Context, slot: Int): Boolean = sp(c).getBoolean("sim_en_$slot", true)
     fun setSimEnabled(c: Context, slot: Int, v: Boolean) = sp(c).edit().putBoolean("sim_en_$slot", v).apply()
     fun simName(c: Context, slot: Int): String = sp(c).getString("sim_name_$slot", "") ?: ""

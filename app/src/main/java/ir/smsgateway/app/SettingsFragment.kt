@@ -110,6 +110,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             isChecked = Prefs.ussdFallback(ctx)
             setOnCheckedChangeListener { _, b -> Prefs.setUssdFallback(ctx, b) }
         }
+        val rgUssd = v.findViewById<RadioGroup>(R.id.rgUssd)
+        rgUssd.check(listOf(R.id.rbU0, R.id.rbU1, R.id.rbU2)[Prefs.ussdMode(ctx).coerceIn(0, 2)])
+        rgUssd.setOnCheckedChangeListener { _, id ->
+            Prefs.setUssdMode(ctx, when (id) { R.id.rbU1 -> 1; R.id.rbU2 -> 2; else -> 0 })
+            for (slot in 0..3) Prefs.setUssdApiBad(ctx, slot, false)      // forget what was learned
+        }
         v.findViewById<Button>(R.id.btnAcc).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }

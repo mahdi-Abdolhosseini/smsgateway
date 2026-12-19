@@ -7,12 +7,17 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
+import java.util.concurrent.locks.LockSupport
 
 /**
  * Foreground service: long-polls the server for jobs (SMS / USSD), sends them on the requested SIM, logs
@@ -24,6 +29,9 @@ class GatewayService : Service() {
 
     @Volatile private var running = false
     private var thread: Thread? = null
+    @Volatile private var fails = 0            // consecutive connection failures (for the retry delay)
+    @Volatile private var wakeNow = false      // set when the network comes back: stop waiting and retry at once
+    private var netCb: ConnectivityManager.NetworkCallback? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     companion object {
@@ -57,13 +65,48 @@ class GatewayService : Service() {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "smsgateway:loop").apply {
                 setReferenceCounted(false); acquire()
             }
-            thread = Thread({ loop() }, "gw-loop").also { it.start() }
+            thread = Thread({
+                // if anything unexpected kills the loop, start it again instead of staying dead
+                while (running) {
+                    try {
+                        loop()
+                    } catch (t: Throwable) {
+                        setState(State.ERROR, "خطای غیرمنتظره؛ تلاش دوباره…")
+                        pause(5000)
+                    }
+                }
+            }, "gw-loop").also { it.start() }
+            watchNetwork()
         }
         return START_STICKY
     }
 
+    /** When Wi-Fi / mobile data comes back, reconnect immediately instead of waiting for the retry timer. */
+    private fun watchNetwork() {
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val cb = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    fails = 0
+                    helloNow = true
+                    wakeNow = true
+                    thread?.let { LockSupport.unpark(it) }
+                }
+            }
+            cm.registerNetworkCallback(
+                NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), cb
+            )
+            netCb = cb
+        } catch (e: Exception) {
+        }
+    }
+
     override fun onDestroy() {
         running = false
+        netCb?.let {
+            try { (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it) } catch (e: Exception) { }
+        }
+        netCb = null
         thread?.interrupt()
         wakeLock?.let { if (it.isHeld) it.release() }
         state = State.STOPPED
@@ -163,6 +206,7 @@ class GatewayService : Service() {
                 }
                 val r = Http.post("$base/api/agent/app/poll", JSONObject(), token, 35_000)
                 lastOk = System.currentTimeMillis()
+                fails = 0
                 setState(State.ONLINE, "")
                 val job = r.optJSONObject("job")
                 if (job != null) handle(base, token, job)
@@ -172,21 +216,33 @@ class GatewayService : Service() {
                     Prefs.clearPairing(this)
                     break
                 }
-                setState(State.ERROR, "خطای سرور (${e.code})")
-                pause(5000)
+                setState(State.ERROR, "خطای سرور (${e.code}) — تلاش دوباره")
+                fails++
+                pause(retryDelay())
             } catch (e: InterruptedException) {
                 break
             } catch (e: Exception) {
-                setState(State.ERROR, "ارتباط با سرور برقرار نیست")
+                setState(State.ERROR, "ارتباط با سرور برقرار نیست — تلاش خودکار ادامه دارد")
                 lastHello = 0
-                pause(5000)
+                fails++
+                pause(retryDelay())
             }
         }
         running = false
         stopSelf()
     }
 
+    /** 5 s, 10 s, 20 s, then 30 s between attempts while the server is unreachable (power cut, server restarting ...). */
+    private fun retryDelay(): Long = minOf(30_000L, 5_000L shl minOf(maxOf(fails - 1, 0), 3))
+
     private fun pause(ms: Long) {
-        try { Thread.sleep(ms) } catch (e: InterruptedException) { running = false }
+        val end = System.currentTimeMillis() + ms
+        while (running) {
+            val left = end - System.currentTimeMillis()
+            if (left <= 0) return
+            LockSupport.parkNanos(left * 1_000_000L)
+            if (Thread.interrupted()) { running = false; return }
+            if (wakeNow) { wakeNow = false; return }
+        }
     }
 }
